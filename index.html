@@ -66,6 +66,9 @@ details summary{cursor:pointer;font-weight:600;color:var(--gd);min-height:32px}
 #msg.err{color:var(--r)}#msg.ok{color:var(--gd)}
 .pv{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;overflow:hidden}
 .pvw{position:relative;width:100%;overflow:hidden}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* Khoá cỡ chữ phiếu: trình duyệt điện thoại (Chrome/Samsung) không được tự phóng to chữ khi xuất ảnh/PDF */
+.sheet,.sheet *{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;max-height:1000000px}
 .sheet{width:794px;min-height:1123px;background:#fff;color:#000;padding:22px 28px 20px 29px}
 .sheet.exp{width:auto;min-height:0;padding:6px;display:inline-block}
 #sheet{transform-origin:0 0;position:absolute;top:0;left:0}
@@ -296,7 +299,18 @@ function syncDays(){
   $("slAuto").hidden=!slManual;
 }
 
+function normItem(x){
+  const o=Object.assign({},x),S=k=>String(o[k]==null?"":o[k]).trim();
+  let ht=S("ht");if(/^\d$/.test(ht))ht="0"+ht;
+  if(!CODES.some(c=>c[0]===ht)&&S("htTen")){const c=CODES.find(c=>c[1]===S("htTen"));if(c)ht=c[0]}
+  o.ht=ht;
+  const sdt=S("sdt");if(/^[1-9]\d{8}$/.test(sdt))o.sdt="0"+sdt;
+  ["tuGio","denGio","bsTu","bsDen"].forEach(k=>{const m=/^(\d{1,2}):(\d{2})/.exec(S(k));if(m)o[k]=m[1].padStart(2,"0")+":"+m[2]});
+  ["tuNgay","denNgay","ngayLam","bsNgay"].forEach(k=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(S(k));if(m)o[k]=m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0")});
+  return o;
+}
 function sheetHTML(d){
+  d=normItem(d);
   const v=k=>String(d[k]==null?"":d[k]).trim();
   const code=v("ht"),c=CODES.find(x=>x[0]===code);
   const nl=v("ngayLam")?v("ngayLam").split("-"):["","",""];
@@ -347,11 +361,13 @@ function validate(){
   return ok;
 }
 // Vẽ phiếu (chỉ phần phiếu, viền trắng mỏng) với tỉ lệ do fit(rộng,cao) quyết định
+let lastRatio=0;
+const STRETCH_MSG="Lưu ý: máy đang phóng to chữ nên phiếu bị thu nhỏ. Nên tắt cỡ chữ lớn của điện thoại hoặc xuất trên máy tính.";
 async function renderBlock(d,fit){
   await document.fonts.ready;
   const w=$("work");w.innerHTML=`<div class="sheet exp">${sheetHTML(d)}</div>`;const el=w.firstElementChild;
   await new Promise(r=>setTimeout(r,60));
-  const cw=el.offsetWidth,ch=el.offsetHeight;
+  const cw=el.offsetWidth,ch=el.offsetHeight;lastRatio=ch/cw;
   const c=await html2canvas(el,{scale:fit(cw,ch),backgroundColor:"#fff",useCORS:true,width:cw,height:ch,windowWidth:900});
   const px=c.getContext("2d").getImageData(c.width>>1,c.height>>1,1,1).data;
   if(!c.width||px[3]===0)throw new Error("blank");
@@ -571,7 +587,7 @@ if(MODE==="admin"){
     if(!HAS_API){am("Trang chưa kết nối Google Sheet (thiếu link Apps Script).","err");return}
     try{sessionStorage.setItem("dxp_pin",pin)}catch(e){}
     am("Đang tải…");$("aLoad").disabled=true;
-    api("list",{pin,month:$("aMonth").value}).then(r=>{$("aLoad").disabled=false;items=(r.items||[]).sort((a,b)=>(a.ql+a.tuNgay+a.ten).localeCompare(b.ql+b.tuNgay+b.ten));fillSel("aPhong","phong");fillSel("aQl","ql");if(r.url){$("aSheet").href=r.url;$("aSheet").hidden=false}am(`Đã tải ${items.length} đơn.`,"ok");list()})
+    api("list",{pin,month:$("aMonth").value}).then(r=>{$("aLoad").disabled=false;items=(r.items||[]).map(normItem).sort((a,b)=>(a.ql+a.tuNgay+a.ten).localeCompare(b.ql+b.tuNgay+b.ten));fillSel("aPhong","phong");fillSel("aQl","ql");if(r.url){$("aSheet").href=r.url;$("aSheet").hidden=false}am(`Đã tải ${items.length} đơn.`,"ok");list()})
       .catch(e=>{$("aLoad").disabled=false;am((e&&e.message)||"Lỗi tải dữ liệu.","err")});
   }
   $("aLoad").onclick=loadList;$("aMonth").onchange=()=>{if($("aPin").value)loadList()};
@@ -579,11 +595,12 @@ if(MODE==="admin"){
   $("aAll").onchange=e=>document.querySelectorAll(".ck").forEach(c=>c.checked=e.target.checked);
   $("aPdf").onclick=async()=>{
     const P=picked();if(!P.length){am("Chưa chọn đơn nào.","err");return}
-    $("aPdf").disabled=true;
+    $("aPdf").disabled=true;let stretched=false;
     try{
       const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:"mm",format:"a4",compress:true});
-      for(let i=0;i<P.length;i++){am(`Đang tạo trang ${i+1}/${P.length}…`);const c=await a4Canvas(P[i],200);if(i)pdf.addPage();let w=210,h=210*c.height/c.width;if(h>297){h=297;w=297*c.width/c.height}pdf.addImage(c.toDataURL("image/jpeg",0.85),"JPEG",(210-w)/2,0,w,h);c.width=c.height=0}
+      for(let i=0;i<P.length;i++){am(`Đang tạo trang ${i+1}/${P.length}…`);const c=await a4Canvas(P[i],200);if(i)pdf.addPage();let w=210,h=210*c.height/c.width;if(h>297){h=297;w=297*c.width/c.height}pdf.addImage(c.toDataURL("image/jpeg",0.85),"JPEG",(210-w)/2,0,w,h);c.width=c.height=0;if(lastRatio>1.6)stretched=true}
       await savePdf(pdf.output("blob"),`Tong_hop_don_xin_phep_${$("aMonth").value}.pdf`,am);
+      if(stretched)am(STRETCH_MSG,"err");
     }catch(e){am("Không tạo được PDF, thử lại.","err")}
     $("aPdf").disabled=false;
   };
