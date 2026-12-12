@@ -50,6 +50,17 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-s
 .hi.on{background:#d9f2df;border-color:#7cc792;color:#0d3b1c}.hi.on b{color:#0d3b1c}
 .hi:focus-visible{outline:3px solid var(--r);outline-offset:1px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tenwrap{position:relative}
+.sugg{position:absolute;left:0;right:0;top:100%;z-index:6;margin-top:4px;background:var(--card);border:1.5px solid var(--g);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:300px;overflow:auto;padding:4px}
+.sg{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:9px 10px;min-height:44px;font:15px "Be Vietnam Pro",sans-serif;color:var(--ink);cursor:pointer}
+.sg span{font-size:13px;color:var(--mute)}
+.sg:hover,.sg:focus-visible{background:#e3f5e8;outline:none}
+#tenHint.ok{color:var(--gd)}#tenHint.warn{color:#9a6200}
+.scard{margin-top:12px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;background:#e3f5e8;border:1px solid #9ad3ab;border-radius:12px;padding:10px 12px;color:#0d3b1c;font-size:15px;line-height:1.45}
+.scard .lnk{color:#0e6a2f;flex:none}
+.more{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.sub{font-size:15px;margin:16px 0 6px;color:var(--gd)}
+.opt{font-weight:400;color:var(--mute);font-size:13px}
 .chip{font:500 14px "Be Vietnam Pro",sans-serif;min-height:38px;padding:6px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
 .chip.on{background:var(--g);border-color:var(--g);color:#fff}
 .chip:focus-visible{outline:3px solid var(--r);outline-offset:2px}
@@ -135,37 +146,46 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <form id="f" autocomplete="on" novalidate>
 <div class="card"><h2><b>1</b>Thông tin nhân viên</h2>
 <div class="grid">
-<div class="full"><label for="ten">Họ và tên <i>*</i></label><input id="ten" name="ten" required></div>
+<div class="full"><label for="ten">Họ và tên <i>*</i></label><div class="tenwrap"><input id="ten" name="ten" required autocomplete="off" placeholder="Gõ tên để chọn trong danh sách"><div class="sugg" id="tenSug" role="listbox" hidden></div></div><div class="hint" id="tenHint"></div></div>
+</div>
+<div class="scard" id="staffCard" hidden><div id="staffInfo"></div><button type="button" class="lnk" id="staffEdit">Sửa</button></div>
+<div id="empFields">
+<div class="grid" style="margin-top:12px">
 <div class="full"><label for="vitri">Vị trí</label><input id="vitri" name="vitri" list="dlVitri" placeholder="Chọn bên dưới hoặc tự nhập"><div class="chips" data-for="vitri"></div></div>
 <div><label for="msnv">MSNV <i>*</i></label><input id="msnv" name="msnv" inputmode="numeric" required></div>
-<div class="full"><label for="phong">Tên phòng ban</label><input id="phong" name="phong" list="dlPhong" placeholder="Chọn bên dưới hoặc tự nhập"><div class="chips" data-for="phong"></div></div>
 <div><label for="sdt">Số điện thoại</label><input id="sdt" name="sdt" inputmode="tel"></div>
+<div class="full"><label for="phong">Tên phòng ban</label><input id="phong" name="phong" list="dlPhong" placeholder="Chọn bên dưới hoặc tự nhập"><div class="chips" data-for="phong"></div></div>
 <div class="full"><label for="ql">Người quản lý trực tiếp (người duyệt) <i>*</i></label><input id="ql" name="ql" list="dlQl" required placeholder="Chọn bên dưới hoặc tự nhập"><div class="chips" data-for="ql"></div></div>
 </div>
 <div class="hint">Thông tin cá nhân được nhớ trên máy này cho lần sau.</div>
 </div>
-
-<div class="card"><h2><b>2</b>Thông tin đăng ký</h2>
-<div class="grid">
-<div><label for="tuNgay">Từ ngày <i>*</i></label><div class="row2"><input type="date" id="tuNgay" required><input type="time" id="tuGio" value="07:30"></div></div>
-<div><label for="denNgay">Đến ngày <i>*</i></label><div class="row2"><input type="date" id="denNgay" required><input type="time" id="denGio" value="16:30"></div></div>
-<div><label for="sl">Số lượng (ngày) <i>*</i></label><input id="sl" inputmode="decimal" required placeholder="Tự tính"><div class="hint" id="slHint"><span id="slTxt">Chọn “Từ ngày”, “Đến ngày” để tự tính, hoặc nhập tay (vd 0,5).</span> <button type="button" class="lnk" id="slAuto" hidden>↻ Tự tính lại</button></div></div>
-<div><label for="ngayLam">Ngày làm đơn <i>*</i></label><input type="date" id="ngayLam" required></div>
-<div class="full"><label id="htLb">Hình thức <i>*</i></label><input type="hidden" id="ht"><div class="hl" id="htList" role="radiogroup" aria-labelledby="htLb"></div></div>
-<div class="full"><label for="ghichu">Ghi chú / Lý do</label><textarea id="ghichu"></textarea></div>
 </div>
-<details style="margin-top:12px"><summary>Bổ sung giờ chấm công (nếu có)</summary>
+
+<div class="card"><h2><b>2</b>Thông tin nghỉ</h2>
+<div class="grid">
+<div><label for="tuNgay">Nghỉ từ ngày <i>*</i></label><input type="date" id="tuNgay" required></div>
+<div><label for="denNgay">Đến ngày <i>*</i></label><input type="date" id="denNgay" required></div>
+<div class="full"><label for="sl">Số ngày nghỉ <i>*</i></label><input id="sl" inputmode="decimal" required placeholder="Tự tính"><div class="hint" id="slHint"><span id="slTxt">Chọn “Từ ngày”, “Đến ngày” để tự tính, hoặc nhập tay (vd 0,5).</span> <button type="button" class="lnk" id="slAuto" hidden>↻ Tự tính lại</button></div></div>
+<div class="full"><label id="htLb">Lý do nghỉ <i>*</i></label><input type="hidden" id="ht"><div class="hl" id="htList" role="radiogroup" aria-labelledby="htLb"></div></div>
+<div class="full"><label for="ghichu">Ghi thêm lý do <span class="opt">(không bắt buộc)</span></label><textarea id="ghichu" rows="2"></textarea></div>
+</div>
+<details id="more" class="more"><summary>Thêm chi tiết (không bắt buộc): giờ nghỉ, ngày làm đơn, chữ ký…</summary>
 <div class="grid" style="margin-top:8px">
+<div><label for="tuGio">Giờ bắt đầu nghỉ</label><input type="time" id="tuGio" value="07:30"></div>
+<div><label for="denGio">Giờ kết thúc nghỉ</label><input type="time" id="denGio" value="16:30"></div>
+<div><label for="ngayLam">Ngày làm đơn <i>*</i></label><input type="date" id="ngayLam" required></div>
+</div>
+<h3 class="sub">Bổ sung giờ chấm công (nếu có)</h3>
+<div class="grid">
 <div><label for="bsTu">Từ giờ</label><input type="time" id="bsTu"></div>
 <div><label for="bsDen">Đến giờ</label><input type="time" id="bsDen"></div>
 <div><label for="bsNgay">Ngày</label><input type="date" id="bsNgay"></div>
 <div><label for="bsLyDo">Lý do</label><input id="bsLyDo"></div>
-</div></details>
 </div>
-
-<div class="card"><h2><b>3</b>Chữ ký người làm đơn <span style="font-weight:400;font-size:13px;color:var(--mute)">(tuỳ chọn)</span></h2>
+<h3 class="sub">Chữ ký người làm đơn</h3>
 <canvas id="sig" class="sig"></canvas>
 <div style="margin-top:8px"><button type="button" class="btn ghost" id="sigClr">Xoá chữ ký</button></div>
+</details>
 </div>
 </form>
 
@@ -221,7 +241,7 @@ const HAS_FETCH=/^https:\/\/script\.google\.com\/(macros|a\/macros\/[^\/]+)\/s\/
 const HAS_API=HAS_GAS||HAS_FETCH;
 function api(action,p){
   if(HAS_GAS)return new Promise((res,rej)=>{const r=google.script.run.withSuccessHandler(res).withFailureHandler(e=>{let m=(e&&e.message)||String(e);if(/permission|authoriz|quyền/i.test(m))m+=" (Chủ link cần mở Apps Script, chạy hàm setup một lần rồi triển khai lại.)";rej(new Error(m))});
-    if(action==="save")r.saveRequest(p.data);else if(action==="list")r.getRequests(p.pin,p.month);else r.markPrinted(p.pin,p.rows)});
+    if(action==="save")r.saveRequest(p.data);else if(action==="list")r.getRequests(p.pin,p.month);else if(action==="staff")r.getStaff();else r.markPrinted(p.pin,p.rows)});
   if(HAS_FETCH)return fetch(API_URL.trim(),{method:"POST",body:JSON.stringify(Object.assign({action},p))})
     .catch(()=>{throw new Error("Không kết nối được máy chủ Google. Kiểm tra mạng; nếu mạng ổn thì link Apps Script phải để quyền truy cập “Bất kỳ ai”.")})
     .then(r=>r.text().then(t=>{let j=null;try{j=JSON.parse(t)}catch(e){}
@@ -354,10 +374,11 @@ new ResizeObserver(fit).observe($("pvw"));
 
 function msg(t,cls){const m=$("msg");m.textContent=t;m.className=cls||""}
 function validate(){
+  if(STAFF.length&&$("ten").value.trim()&&$("staffCard").hidden)checkName();
   if(!$("sl").value.trim()){slManual=false;syncDays();render()}
   let ok=true;["ten","msnv","ql","tuNgay","denNgay","sl","ngayLam","ht"].forEach(k=>{const bad=!$(k).value.trim();(k==="ht"?$("htList"):$(k)).classList.toggle("bad",bad);if(bad)ok=false});
   if(ok&&$("denNgay").value<$("tuNgay").value){$("denNgay").classList.add("bad");msg("“Đến ngày” phải sau hoặc bằng “Từ ngày”.","err");return false}
-  if(!ok){msg("Vui lòng điền các mục có dấu * (đang tô đỏ).","err");const b=document.querySelector(".bad");b&&b.scrollIntoView({block:"center",behavior:"smooth"})}
+  if(!ok){msg("Vui lòng điền các mục có dấu * (đang tô đỏ).","err");const b=document.querySelector(".bad");if(b){if(b.closest("#empFields")&&$("empFields").hidden)setEmpMode("manual");if(b.closest("#more"))$("more").open=true;b.scrollIntoView({block:"center",behavior:"smooth"})}}
   return ok;
 }
 // Vẽ phiếu (chỉ phần phiếu, viền trắng mỏng) với tỉ lệ do fit(rộng,cao) quyết định
@@ -548,11 +569,71 @@ if(INAPP&&MODE!=="admin"){
   $("inapp").hidden=false;$("inappX").onclick=()=>$("inapp").hidden=true;
 }
 // events
+// ===== Danh sách nhân viên (trang tính DanhSach): gõ tên → tự điền MSNV, vị trí, phòng ban, quản lý =====
+let STAFF=[],autoFill=null;
+const nrm=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[đĐ]/g,"d").toLowerCase().replace(/\s+/g," ").trim();
+const toks=x=>nrm(x).split(" ").filter(Boolean);
+function setStaff(list){STAFF=(Array.isArray(list)?list:[]).filter(o=>o&&o.ten).map(o=>({ten:String(o.ten).trim(),msnv:String(o.msnv||"").trim(),vitri:String(o.vitri||"").trim(),phong:String(o.phong||"").trim(),ql:String(o.ql||"").trim(),_n:nrm(o.ten),_t:toks(o.ten)}));refreshMode()}
+function tenHint(t,cls){const h=$("tenHint");if(t!==undefined){h.textContent=t;h.className="hint "+(cls||"");return}h.textContent=STAFF.length?"Gõ vài chữ của tên (không cần dấu) rồi chọn trong danh sách.":"";h.className="hint"}
+function setEmpMode(m){$("staffCard").hidden=m!=="auto";$("empFields").hidden=m==="auto"||m==="none"}
+function showCard(){const v=k=>$(k).value.trim();$("staffInfo").innerHTML=`<b>MSNV ${esc(v("msnv")||"—")}</b>${v("vitri")?" · "+esc(v("vitri")):""}${v("phong")?" · "+esc(v("phong")):""}<br>Quản lý trực tiếp: <b>${esc(v("ql")||"—")}</b>`;setEmpMode("auto")}
+function loadStaff(){
+  try{const c=JSON.parse(localStorage.getItem("dxp_staff")||"null");if(c&&Array.isArray(c.list))setStaff(c.list)}catch(e){}
+  refreshMode();
+  if(!HAS_API||MODE==="admin")return;
+  api("staff",{}).then(list=>{if(Array.isArray(list)){setStaff(list);try{localStorage.setItem("dxp_staff",JSON.stringify({t:Date.now(),list:list}))}catch(e){}}}).catch(()=>{});
+}
+function matchStaff(q){const t=toks(q);if(!t.length)return[];return STAFF.filter(o=>t.every(x=>o._t.some(w=>w.startsWith(x)))||(o._t.length>=2&&o._t.every(w=>t.includes(w))))}
+function findStaff(v){const t=toks(v),n=t.join(" ");let m=STAFF.filter(o=>o._n===n);if(m.length)return{m,full:true};return{m:STAFF.filter(o=>o._t.length>=2&&o._t.every(w=>t.includes(w))),full:false}}
+function showSugg(){
+  const box=$("tenSug"),q=nrm($("ten").value);
+  if(!STAFF.length||q.length<2){box.hidden=true;return}
+  const m=matchStaff(q).slice(0,8);
+  if(!m.length||(m.length===1&&m[0]._n===q)){box.hidden=true;return}
+  box.innerHTML=m.map(o=>`<button type="button" class="sg" role="option" data-i="${STAFF.indexOf(o)}"><b>${esc(o.ten)}</b><span>MSNV ${esc(o.msnv||"—")}${o.vitri?" · "+esc(o.vitri):""}</span></button>`).join("");
+  box.hidden=false;
+}
+function pickStaff(o,keepTyped){
+  if(!keepTyped)$("ten").value=o.ten;
+  const f={msnv:o.msnv,vitri:o.vitri,phong:o.phong,ql:o.ql};
+  Object.keys(f).forEach(k=>{if(f[k])$(k).value=f[k]});
+  autoFill=f;$("tenSug").hidden=true;
+  ["ten","msnv","vitri","phong","ql"].forEach(k=>$(k).classList.remove("bad"));
+  tenHint("✓ Có trong danh sách"+(keepTyped?" ("+o.ten+")":"")+": đã tự điền thông tin.","ok");
+  showCard();save();syncChips();render();
+}
+function clearAuto(){if(!autoFill)return;Object.keys(autoFill).forEach(k=>{if(autoFill[k]&&$(k).value===autoFill[k])$(k).value=""});autoFill=null;save();syncChips();render()}
+function checkName(){
+  const v=$("ten").value.trim();
+  if(!STAFF.length){setEmpMode("manual");return}
+  if(!v){clearAuto();setEmpMode("none");tenHint();return}
+  const r=findStaff(v);
+  if(r.m.length===1){pickStaff(r.m[0],!r.full);return}
+  clearAuto();setEmpMode("manual");
+  if(r.m.length>1){tenHint("Có "+r.m.length+" người trùng tên: chọn đúng người trong danh sách gợi ý.","warn");showSugg();return}
+  tenHint("Không có tên này trong danh sách: vui lòng tự điền MSNV, vị trí, phòng ban và người quản lý bên dưới.","warn");
+}
+function refreshMode(){
+  if(!STAFF.length){setEmpMode("manual");tenHint();return}
+  const v=$("ten").value.trim();
+  if(!v){setEmpMode("none");tenHint();return}
+  const r=findStaff(v);
+  if(r.m.length===1){pickStaff(r.m[0],!r.full);return}
+  setEmpMode("manual");tenHint();
+}
+$("staffEdit").addEventListener("click",()=>{setEmpMode("manual");tenHint("Sửa thông tin ở các ô bên dưới nếu cần.","ok");$("msnv").focus()});
+$("tenSug").addEventListener("pointerdown",e=>e.preventDefault());
+$("tenSug").addEventListener("click",e=>{const b=e.target.closest(".sg");if(b)pickStaff(STAFF[+b.dataset.i])});
+$("ten").addEventListener("input",()=>{showSugg();if(STAFF.length&&$("staffCard").hidden)tenHint()});
+$("ten").addEventListener("change",checkName);
+$("ten").addEventListener("blur",()=>setTimeout(()=>{$("tenSug").hidden=true},150));
+$("ten").addEventListener("keydown",e=>{if(e.key==="Escape")$("tenSug").hidden=true;if(e.key==="Enter"){const f=$("tenSug").querySelector(".sg");if(f&&!$("tenSug").hidden){e.preventDefault();f.click()}}});
 function onField(e){
   const id=e.target.id;if(!id)return;
   if(id==="sl"){slManual=!!e.target.value.trim();syncDays()}
   if(["tuNgay","denNgay","tuGio","denGio"].includes(id)){if(id==="tuNgay"&&!$("denNgay").value)$("denNgay").value=$("tuNgay").value;syncDays()}
   e.target.classList.remove("bad");if(KEEP.includes(id))save();msg("");syncChips();render();
+  if(["msnv","vitri","phong","ql"].includes(id)&&!$("staffCard").hidden)showCard();
 }
 $("f").addEventListener("input",onField);$("f").addEventListener("change",onField);
 $("slAuto").addEventListener("click",()=>{slManual=false;syncDays();$("sl").classList.remove("bad");render()});
@@ -562,7 +643,7 @@ $("mClose").onclick=()=>$("modal").classList.remove("on");
 $("modal").addEventListener("click",e=>{if(e.target.id==="modal")$("modal").classList.remove("on")});
 $("bReset").onclick=()=>{ALL.filter(k=>!KEEP.includes(k)).forEach(k=>$(k).value="");$("tuGio").value="07:30";$("denGio").value="16:30";$("ngayLam").value=today;slManual=false;lastSent="";syncHt();syncDays();$("sigClr").click();msg("Đã xoá phần đăng ký, giữ lại thông tin nhân viên.","ok");render()};
 
-load();$("ngayLam").value=today;syncChips();syncHt();syncDays();render();
+load();$("ngayLam").value=today;syncChips();syncHt();syncDays();render();loadStaff();
 
 // ===== Admin =====
 if(MODE==="admin"){
