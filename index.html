@@ -54,6 +54,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-s
 .sugg{position:absolute;left:0;right:0;top:100%;z-index:6;margin-top:4px;background:var(--card);border:1.5px solid var(--g);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:300px;overflow:auto;padding:4px}
 .sg{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:9px 10px;min-height:44px;font:15px "Be Vietnam Pro",sans-serif;color:var(--ink);cursor:pointer}
 .sg span{font-size:13px;color:var(--mute)}
+.sgin{margin-top:6px;border:1.5px solid var(--g);border-radius:12px;padding:4px;background:var(--card)}
 .sg:hover,.sg:focus-visible{background:#e3f5e8;outline:none}
 #tenHint.ok{color:var(--gd)}#tenHint.warn{color:#9a6200}
 .scard{margin-top:12px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;background:#e3f5e8;border:1px solid #9ad3ab;border-radius:12px;padding:10px 12px;color:#0d3b1c;font-size:15px;line-height:1.45}
@@ -324,6 +325,7 @@ function normItem(x){
   let ht=S("ht");if(/^\d$/.test(ht))ht="0"+ht;
   if(!CODES.some(c=>c[0]===ht)&&S("htTen")){const c=CODES.find(c=>c[1]===S("htTen"));if(c)ht=c[0]}
   o.ht=ht;
+  if(S("ten"))o.ten=titleCase(S("ten"));
   const sdt=S("sdt");if(/^[1-9]\d{8}$/.test(sdt))o.sdt="0"+sdt;
   ["tuGio","denGio","bsTu","bsDen"].forEach(k=>{const m=/^(\d{1,2}):(\d{2})/.exec(S(k));if(m)o[k]=m[1].padStart(2,"0")+":"+m[2]});
   ["tuNgay","denNgay","ngayLam","bsNgay"].forEach(k=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(S(k));if(m)o[k]=m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0")});
@@ -367,7 +369,7 @@ function sheetHTML(d){
   ${LN(G("Số phép tồn/<i>Leave Balance</i>",""))}<div style="text-align:center">Chữ ký/<i>Sign</i>:</div><div style="text-align:center">Chữ ký/<i>Sign</i>:</div></div></td></tr>
   </table></div>`;
 }
-function collect(){const o={};ALL.forEach(k=>o[k]=$(k).value.trim());const c=CODES.find(x=>x[0]===o.ht);o.htTen=c?c[1]:"";o.sig=sigData;return o}
+function collect(){const o={};ALL.forEach(k=>o[k]=$(k).value.trim());o.ten=titleCase(o.ten);const c=CODES.find(x=>x[0]===o.ht);o.htTen=c?c[1]:"";o.sig=sigData;return o}
 function render(){$("sheet").innerHTML=sheetHTML(collect());fit()}
 function fit(){const w=$("pvw").clientWidth,s=$("sheet"),k=w/794;s.style.transform=`scale(${k})`;$("pvw").style.height=(s.offsetHeight*k)+"px"}
 new ResizeObserver(fit).observe($("pvw"));
@@ -570,31 +572,57 @@ if(INAPP&&MODE!=="admin"){
 }
 // events
 // ===== Danh sách nhân viên (trang tính DanhSach): gõ tên → tự điền MSNV, vị trí, phòng ban, quản lý =====
-let STAFF=[],autoFill=null;
+let STAFF=[],autoFill=null,STAFF_MSG="",STAFF_LOADING=false;
 const nrm=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[đĐ]/g,"d").toLowerCase().replace(/\s+/g," ").trim();
 const toks=x=>nrm(x).split(" ").filter(Boolean);
-function setStaff(list){STAFF=(Array.isArray(list)?list:[]).filter(o=>o&&o.ten).map(o=>({ten:String(o.ten).trim(),msnv:String(o.msnv||"").trim(),vitri:String(o.vitri||"").trim(),phong:String(o.phong||"").trim(),ql:String(o.ql||"").trim(),_n:nrm(o.ten),_t:toks(o.ten)}));refreshMode()}
-function tenHint(t,cls){const h=$("tenHint");if(t!==undefined){h.textContent=t;h.className="hint "+(cls||"");return}h.textContent=STAFF.length?"Gõ vài chữ của tên (không cần dấu) rồi chọn trong danh sách.":"";h.className="hint"}
+const lowT=x=>String(x||"").normalize("NFC").toLowerCase().replace(/\s+/g," ").trim().split(" ").filter(Boolean);
+// Tự viết hoa chữ đầu mỗi từ: "nguyễn văn dễ" → "Nguyễn Văn Dễ"
+const titleCase=x=>String(x||"").normalize("NFC").replace(/\s+/g," ").trim().toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase());
+function setStaff(list){STAFF=(Array.isArray(list)?list:[]).filter(o=>o&&String(o.ten||"").trim()).map(o=>{const ten=titleCase(o.ten);return{ten,msnv:String(o.msnv||"").trim(),vitri:String(o.vitri||"").trim(),phong:String(o.phong||"").trim(),ql:String(o.ql||"").trim(),_n:nrm(ten),_t:toks(ten),_d:lowT(ten)}});refreshMode()}
+function tenHint(t,cls){const h=$("tenHint");if(t!==undefined){h.textContent=t;h.className="hint "+(cls||"");return}
+  if(STAFF.length){h.textContent="Gõ tên gọi hoặc cả họ tên, không cần dấu hay chữ hoa: bấm tên gợi ý hoặc sang ô khác là tự điền thông tin.";h.className="hint";return}
+  h.textContent=STAFF_MSG;h.className="hint"+(/^⚠/.test(STAFF_MSG)?" warn":"")}
 function setEmpMode(m){$("staffCard").hidden=m!=="auto";$("empFields").hidden=m==="auto"||m==="none"}
 function showCard(){const v=k=>$(k).value.trim();$("staffInfo").innerHTML=`<b>MSNV ${esc(v("msnv")||"—")}</b>${v("vitri")?" · "+esc(v("vitri")):""}${v("phong")?" · "+esc(v("phong")):""}<br>Quản lý trực tiếp: <b>${esc(v("ql")||"—")}</b>`;setEmpMode("auto")}
 function loadStaff(){
-  try{const c=JSON.parse(localStorage.getItem("dxp_staff")||"null");if(c&&Array.isArray(c.list))setStaff(c.list)}catch(e){}
+  let cached=false;
+  try{const c=JSON.parse(localStorage.getItem("dxp_staff")||"null");if(c&&Array.isArray(c.list)&&c.list.length){setStaff(c.list);cached=true}}catch(e){}
+  if(!HAS_API||MODE==="admin"){refreshMode();return}
+  if(!cached){STAFF_LOADING=true;STAFF_MSG="Đang tải danh sách nhân viên…"}
   refreshMode();
-  if(!HAS_API||MODE==="admin")return;
-  api("staff",{}).then(list=>{if(Array.isArray(list)){setStaff(list);try{localStorage.setItem("dxp_staff",JSON.stringify({t:Date.now(),list:list}))}catch(e){}}}).catch(()=>{});
+  const fail=m=>{STAFF_LOADING=false;if(cached)return;STAFF_MSG=m;refreshMode()};
+  const slow=setTimeout(()=>{if(STAFF_LOADING)fail("⚠ Danh sách nhân viên tải chậm: tạm thời tự điền các ô bên dưới (hoặc tải lại trang).")},15000);
+  api("staff",{}).then(list=>{
+    clearTimeout(slow);STAFF_LOADING=false;
+    if(!Array.isArray(list))throw new Error("bản mới");
+    if(!list.length){try{localStorage.removeItem("dxp_staff")}catch(e){}STAFF_MSG="⚠ Danh sách nhân viên đang trống: người quản lý mở Apps Script, chạy hàm setup.";setStaff([]);return}
+    STAFF_MSG="";setStaff(list);try{localStorage.setItem("dxp_staff",JSON.stringify({t:Date.now(),list:list}))}catch(e){}
+  }).catch(e=>{clearTimeout(slow);const m=String((e&&e.message)||"");
+    fail(/không hợp lệ|bản mới|not found|getStaff/i.test(m)?"⚠ Chưa tự điền được vì máy chủ Google chưa cập nhật bản mới. Người quản lý vào Apps Script → Deploy → Manage deployments → ✏️ → Version: New version → Deploy.":"⚠ Chưa tải được danh sách nhân viên (kiểm tra mạng rồi tải lại trang). Tạm thời tự điền các ô bên dưới.")});
 }
-function matchStaff(q){const t=toks(q);if(!t.length)return[];return STAFF.filter(o=>t.every(x=>o._t.some(w=>w.startsWith(x)))||(o._t.length>=2&&o._t.every(w=>t.includes(w))))}
-function findStaff(v){const t=toks(v),n=t.join(" ");let m=STAFF.filter(o=>o._n===n);if(m.length)return{m,full:true};return{m:STAFF.filter(o=>o._t.length>=2&&o._t.every(w=>t.includes(w))),full:false}}
+function matchStaff(q){const t=toks(q);if(!t.length)return[];const last=t[t.length-1];
+  return STAFF.filter(o=>t.every(x=>o._t.some(w=>w.startsWith(x)))||(o._t.length>=2&&o._t.every(w=>t.includes(w))))
+    .map((o,i)=>{const g=o._t[o._t.length-1];return{o,i,s:g===last?0:g.startsWith(last)?1:2}}).sort((a,b)=>a.s-b.s||a.i-b.i).map(x=>x.o)}
+// Tìm đúng 1 người: trùng cả họ tên → trùng tên gọi (vd. "dễ", "văn dễ", "nguyễn dễ") → tên trong danh sách nằm trong họ tên đã gõ
+const subseq=(t,w)=>{let j=0;for(const x of w)if(j<t.length&&x===t[j])j++;return j===t.length};
+const byName=(t,w)=>t.length>0&&w.length>0&&w[w.length-1]===t[t.length-1]&&subseq(t,w);
+function pref(m,v){if(m.length<2)return m;const d=lowT(v),k=m.filter(o=>byName(d,o._d));return k.length?k:m}
+function findStaff(v){
+  const t=toks(v),n=t.join(" ");if(!t.length)return{m:[],full:true};
+  let m=STAFF.filter(o=>o._n===n);if(m.length)return{m:pref(m,v),full:true};
+  m=STAFF.filter(o=>byName(t,o._t));if(m.length)return{m:pref(m,v),full:true};
+  return{m:STAFF.filter(o=>o._t.length>=2&&o._t.every(w=>t.includes(w))),full:false};
+}
+const sgHtml=m=>m.map(o=>`<button type="button" class="sg" role="option" data-i="${STAFF.indexOf(o)}"><b>${esc(o.ten)}</b><span>MSNV ${esc(o.msnv||"—")}${o.vitri?" · "+esc(o.vitri):""}</span></button>`).join("");
 function showSugg(){
   const box=$("tenSug"),q=nrm($("ten").value);
   if(!STAFF.length||q.length<2){box.hidden=true;return}
   const m=matchStaff(q).slice(0,8);
   if(!m.length||(m.length===1&&m[0]._n===q)){box.hidden=true;return}
-  box.innerHTML=m.map(o=>`<button type="button" class="sg" role="option" data-i="${STAFF.indexOf(o)}"><b>${esc(o.ten)}</b><span>MSNV ${esc(o.msnv||"—")}${o.vitri?" · "+esc(o.vitri):""}</span></button>`).join("");
-  box.hidden=false;
+  box.innerHTML=sgHtml(m);box.hidden=false;
 }
 function pickStaff(o,keepTyped){
-  if(!keepTyped)$("ten").value=o.ten;
+  $("ten").value=keepTyped?titleCase($("ten").value):o.ten;
   const f={msnv:o.msnv,vitri:o.vitri,phong:o.phong,ql:o.ql};
   Object.keys(f).forEach(k=>{if(f[k])$(k).value=f[k]});
   autoFill=f;$("tenSug").hidden=true;
@@ -604,19 +632,23 @@ function pickStaff(o,keepTyped){
 }
 function clearAuto(){if(!autoFill)return;Object.keys(autoFill).forEach(k=>{if(autoFill[k]&&$(k).value===autoFill[k])$(k).value=""});autoFill=null;save();syncChips();render()}
 function checkName(){
-  const v=$("ten").value.trim();
-  if(!STAFF.length){setEmpMode("manual");return}
+  const el=$("ten"),v=el.value.trim();
+  if(v&&el.value!==titleCase(v)){el.value=titleCase(v);save();render()}
+  if(!STAFF.length){setEmpMode(STAFF_LOADING?"none":"manual");tenHint();return}
   if(!v){clearAuto();setEmpMode("none");tenHint();return}
   const r=findStaff(v);
   if(r.m.length===1){pickStaff(r.m[0],!r.full);return}
-  clearAuto();setEmpMode("manual");
-  if(r.m.length>1){tenHint("Có "+r.m.length+" người trùng tên: chọn đúng người trong danh sách gợi ý.","warn");showSugg();return}
+  clearAuto();$("tenSug").hidden=true;
+  if(r.m.length>1){setEmpMode("none");const h=$("tenHint");h.className="hint warn";h.innerHTML=`Có ${r.m.length} người tên “${esc(titleCase(v))}”, bấm chọn đúng người:<div class="sgin">${sgHtml(r.m)}</div>`;return}
+  setEmpMode("manual");
   tenHint("Không có tên này trong danh sách: vui lòng tự điền MSNV, vị trí, phòng ban và người quản lý bên dưới.","warn");
 }
 function refreshMode(){
-  if(!STAFF.length){setEmpMode("manual");tenHint();return}
-  const v=$("ten").value.trim();
+  const el=$("ten"),v=el.value.trim(),typing=document.activeElement===el;
+  if(v&&!typing&&el.value!==titleCase(v)){el.value=titleCase(v);save();render()}
+  if(!STAFF.length){setEmpMode(STAFF_LOADING?"none":"manual");tenHint();return}
   if(!v){setEmpMode("none");tenHint();return}
+  if(typing){if($("staffCard").hidden)setEmpMode("none");tenHint();showSugg();return}
   const r=findStaff(v);
   if(r.m.length===1){pickStaff(r.m[0],!r.full);return}
   setEmpMode("manual");tenHint();
@@ -624,10 +656,20 @@ function refreshMode(){
 $("staffEdit").addEventListener("click",()=>{setEmpMode("manual");tenHint("Sửa thông tin ở các ô bên dưới nếu cần.","ok");$("msnv").focus()});
 $("tenSug").addEventListener("pointerdown",e=>e.preventDefault());
 $("tenSug").addEventListener("click",e=>{const b=e.target.closest(".sg");if(b)pickStaff(STAFF[+b.dataset.i])});
+$("tenHint").addEventListener("click",e=>{const b=e.target.closest(".sg");if(b)pickStaff(STAFF[+b.dataset.i])});
 $("ten").addEventListener("input",()=>{showSugg();if(STAFF.length&&$("staffCard").hidden)tenHint()});
 $("ten").addEventListener("change",checkName);
 $("ten").addEventListener("blur",()=>setTimeout(()=>{$("tenSug").hidden=true},150));
-$("ten").addEventListener("keydown",e=>{if(e.key==="Escape")$("tenSug").hidden=true;if(e.key==="Enter"){const f=$("tenSug").querySelector(".sg");if(f&&!$("tenSug").hidden){e.preventDefault();f.click()}}});
+$("ten").addEventListener("keydown",e=>{
+  if(e.key==="Escape")$("tenSug").hidden=true;
+  if(e.key!=="Enter")return;
+  e.preventDefault();
+  const r=findStaff($("ten").value);
+  if(r.m.length===1){pickStaff(r.m[0],!r.full);return}
+  const it=$("tenSug").hidden?[]:[...$("tenSug").querySelectorAll(".sg")];
+  if(it.length===1){it[0].click();return}
+  if(!it.length)checkName();
+});
 function onField(e){
   const id=e.target.id;if(!id)return;
   if(id==="sl"){slManual=!!e.target.value.trim();syncDays()}
