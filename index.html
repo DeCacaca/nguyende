@@ -56,7 +56,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-s
 .sg span{font-size:13px;color:var(--mute)}
 .sgin{margin-top:6px;border:1.5px solid var(--g);border-radius:12px;padding:4px;background:var(--card)}
 .sg:hover,.sg:focus-visible{background:#e3f5e8;outline:none}
-#tenHint.ok{color:var(--gd)}#tenHint.warn{color:#9a6200}
+#tenHint.ok{color:var(--gd)}#tenHint.warn{color:#9a6200}#tenHint .warnt{color:#9a6200}
 .scard{margin-top:12px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;background:#e3f5e8;border:1px solid #9ad3ab;border-radius:12px;padding:10px 12px;color:#0d3b1c;font-size:15px;line-height:1.45}
 .scard .lnk{color:#0e6a2f;flex:none}
 .more{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
@@ -124,6 +124,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #mShare{font-size:17px;min-height:54px}
 .modal img{width:100%;border:1px solid var(--line);margin:10px 0;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
 .steps{margin:8px 0 0;padding-left:20px;font-size:14px}.steps li{margin:2px 0}
+.okbox{background:#e3f5e8;color:#0d3b1c;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:15px}#mTitle.okt{color:#0d6b2e;font-size:20px}.macts{display:flex;gap:8px;margin-bottom:8px}.macts .btn{flex:1}
 @media(prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
 .lnk{background:none;border:0;color:var(--gd);font:600 14px "Be Vietnam Pro",sans-serif;text-decoration:underline;cursor:pointer;padding:4px 2px;min-height:32px}
 .a4cap{font-size:13px;font-weight:500;color:var(--mute);margin-left:6px}
@@ -223,6 +224,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <strong id="mTitle">Ảnh phiếu</strong>
 <button class="btn pri" id="mShare" type="button" style="width:100%;margin-bottom:8px" hidden>Lưu vào Ảnh</button>
 <a class="btn sec" id="mOpen" target="_blank" rel="noopener" style="width:100%;margin-bottom:8px;text-decoration:none" hidden>Mở file PDF</a>
+<div class="macts" id="mActs" hidden><button class="btn sec" id="mAgain" type="button">Lưu ảnh lại</button><button class="btn sec" id="mPdf" type="button">Xuất PDF</button></div>
 <div class="hint" id="mHint"></div>
 <img id="mImg" alt="Phiếu xin phép">
 <button class="btn pri" id="mClose" type="button" style="width:100%">Đóng</button>
@@ -294,10 +296,10 @@ const iso=d=>{const z=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${
 const vn=s=>{if(!s)return "";const[y,m,d]=s.split("-");return `${d}/${m}/${y}`};
 const tm=s=>s?s.replace(":","h"):"";
 const today=iso(new Date());
-let slManual=false,sigData="";
+let slManual=false,sigData="",SDT_OF="";   // SDT_OF: số điện thoại đang có là của ai (MSNV)
 
-function load(){try{const o=JSON.parse(localStorage.getItem("dxp_info")||"{}");KEEP.forEach(k=>{if(o[k])$(k).value=o[k]})}catch(e){}}
-function save(){try{const o={};KEEP.forEach(k=>o[k]=$(k).value);localStorage.setItem("dxp_info",JSON.stringify(o))}catch(e){}}
+function load(){try{const o=JSON.parse(localStorage.getItem("dxp_info")||"{}");KEEP.forEach(k=>{if(o[k])$(k).value=o[k]});SDT_OF=o.sdtOf||""}catch(e){}}
+function save(){try{const o={};KEEP.forEach(k=>o[k]=$(k).value);o.sdtOf=SDT_OF;localStorage.setItem("dxp_info",JSON.stringify(o))}catch(e){}}
 
 const pd=x=>{const m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(x||"");return m?new Date(+m[1],+m[2]-1,+m[3]):null};
 const pmin=x=>{const m=/^(\d{1,2}):(\d{2})/.exec(x||"");return m?(+m[1])*60+(+m[2]):null};
@@ -369,7 +371,7 @@ function sheetHTML(d){
   </table></div>`;
 }
 function collect(){const o={};ALL.forEach(k=>o[k]=$(k).value.trim());o.ten=titleCase(o.ten);const c=CODES.find(x=>x[0]===o.ht);o.htTen=c?c[1]:"";o.sig=sigData;return o}
-function render(){$("sheet").innerHTML=sheetHTML(collect());fit()}
+function render(){$("sheet").innerHTML=sheetHTML(collect());fit();if(typeof busy!=="undefined"&&!busy)$("bSend").textContent=sendLabel()}
 function fit(){const w=$("pvw").clientWidth,s=$("sheet"),k=w/794;s.style.transform=`scale(${k})`;$("pvw").style.height=(s.offsetHeight*k)+"px"}
 new ResizeObserver(fit).observe($("pvw"));
 
@@ -449,7 +451,7 @@ function downloadBlob(blob,name){
 }
 function openModal(o){
   $("mStatus").textContent=o.status||"";$("mStatus").className=o.statusCls||"";
-  $("mTitle").textContent=o.title;
+  $("mTitle").textContent=o.title;$("mTitle").className=o.acts?"okt":"";$("mActs").hidden=!o.acts;
   modalFile=o.file&&canShareFile(o.file)?o.file:null;
   $("mShare").hidden=!modalFile;$("mShare").textContent=o.shareLabel||"Chia sẻ";
   $("mShare").className="btn "+(o.sharePrimary?"pri":"sec");
@@ -475,25 +477,26 @@ async function makeImage(){
   const url=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(blob)});
   return {url,blob};
 }
-async function saveImage(img,name,status,statusCls){
+async function saveImage(img,name,status,statusCls,succ){
+  const T=t=>succ?succ.title:t,H=h=>(succ?succ.hint:"")+h,ST=succ?"":status;
   const file=new File([img.blob],name,{type:"image/png"});
   const pre=status?status+" ":"",D=await getDl();
-  if(D){try{await D.save({filename:name,data:img.blob});msg(pre+(IOS?"Trong bảng hiện ra, chọn “Lưu hình ảnh” để vào app Ảnh.":"Đã lưu ảnh: "+name),statusCls||"ok");return}
+  if(D){try{await D.save({filename:name,data:img.blob});msg(pre+(IOS?"Trong bảng hiện ra, chọn “Lưu hình ảnh” để vào app Ảnh.":"Đã lưu ảnh: "+name),statusCls||"ok");if(succ)openModal({title:succ.title,img:img.url,hint:succ.hint,acts:true});return}
     catch(e){const c=e&&e.code;
       if(c==="declined"){msg(pre+"Bạn đã huỷ lưu ảnh.",statusCls||"");return}
       if(c==="rate_limited"){msg(pre+"Đang có một bảng lưu khác, chờ vài giây rồi bấm lại.","err");return}
-      if(c==="host_unavailable"){openModal({title:"Ứng dụng này chưa lưu được file",status,statusCls,file,shareLabel:"Chia sẻ",img:img.url,hint:HINT.noHost});msg(pre+"Ứng dụng trên máy này chưa cho lưu file: nhấn giữ ảnh, hoặc mở link bằng Chrome / Safari.","err");return}
+      if(c==="host_unavailable"){openModal({title:T("Ứng dụng này chưa lưu được file"),status:ST,statusCls,file,shareLabel:"Chia sẻ",img:img.url,hint:H(HINT.noHost),acts:!!succ});msg(pre+"Ứng dụng trên máy này chưa cho lưu file: nhấn giữ ảnh, hoặc mở link bằng Chrome / Safari.","err");return}
     }}
   if(IOS){
     if(canShareFile(file)){
-      try{await navigator.share({files:[file]});msg((status?status+" ":"")+"Xong! Nếu đã chọn “Lưu hình ảnh”, ảnh nằm trong app Ảnh.",statusCls||"ok");return}
+      try{await navigator.share({files:[file]});msg((status?status+" ":"")+"Xong! Nếu đã chọn “Lưu hình ảnh”, ảnh nằm trong app Ảnh.",statusCls||"ok");if(succ)openModal({title:succ.title,file,shareLabel:"Lưu vào Ảnh",img:img.url,hint:H(HINT.iosImg),acts:true});return}
       catch(e){/* hết hiệu lực thao tác hoặc người dùng đóng bảng → mở khung lưu */}
     }
-    openModal({title:"Lưu ảnh vào máy",status,statusCls,file,shareLabel:"Lưu vào Ảnh",sharePrimary:true,img:img.url,hint:HINT.iosImg});
+    openModal({title:T("Lưu ảnh vào máy"),status:ST,statusCls,file,shareLabel:"Lưu vào Ảnh",sharePrimary:true,img:img.url,hint:H(HINT.iosImg),acts:!!succ});
     msg(status||"Ảnh đã sẵn sàng, bấm “Lưu vào Ảnh”.",statusCls||"ok");return;
   }
   downloadBlob(img.blob,name);
-  openModal({title:"Lưu ảnh vào máy",status,statusCls,file,shareLabel:"Gửi qua Zalo / Chia sẻ",sharePrimary:false,img:img.url,hint:ANDROID?HINT.andImg:HINT.pcImg});
+  openModal({title:T("Lưu ảnh vào máy"),status:ST,statusCls,file,shareLabel:"Gửi qua Zalo / Chia sẻ",sharePrimary:false,img:img.url,hint:H(ANDROID?HINT.andImg:HINT.pcImg),acts:!!succ});
   msg(pre+"Đang tải ảnh về máy: "+name,statusCls||"ok");
 }
 async function savePdf(blob,name,say){
@@ -513,7 +516,7 @@ async function savePdf(blob,name,say){
   const u=downloadBlob(blob,name);
   openModal({title:"Tải file PDF",file,shareLabel:"Gửi qua Zalo / Chia sẻ",openUrl:u,hint:HINT.pdf});say("Đang tải file PDF: "+name,"ok");
 }
-function setBusy(b,label){["bSend","bImg","bPdf","bReset"].forEach(id=>$(id).disabled=b);$("bSend").textContent=b?(label||"Đang xử lý…"):(HAS_API?"Gửi đơn & lưu ảnh":"Lưu ảnh vào máy")}
+function setBusy(b,label){["bSend","bImg","bPdf","bReset"].forEach(id=>$(id).disabled=b);$("bSend").textContent=b?(label||"Đang xử lý…"):sendLabel()}
 let busy=false;
 async function exportImg(){
   if(busy||!validate())return;busy=true;setBusy(true,"Đang tạo ảnh…");msg("Đang tạo ảnh…");
@@ -544,24 +547,33 @@ new ResizeObserver(sizeSig).observe(cv);
 
 function sigSmall(){if(!sigData)return "";for(const w of [720,540,400,300]){const c=document.createElement("canvas");c.width=w;c.height=Math.round(w*cv.height/cv.width);const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(cv,0,0,c.width,c.height);const u=c.toDataURL("image/png");if(u.length<45000)return u}return ""}
 let lastSent="";
+// Mỗi đơn (cùng MSNV, cùng từ ngày – đến ngày, cùng lý do) chỉ gửi 1 lần; máy nhớ các đơn đã gửi
+let SENT={};try{SENT=JSON.parse(localStorage.getItem("dxp_sent")||"{}")||{}}catch(e){SENT={}}
+const sentKey=d=>[String(d.msnv||d.ten||"").trim().toLowerCase(),d.tuNgay,d.denNgay,d.ht].join("|");
+function markSent(k,v){SENT[k]=v;const ks=Object.keys(SENT);if(ks.length>80)ks.sort((a,b)=>(SENT[a].t||0)-(SENT[b].t||0)).slice(0,ks.length-80).forEach(x=>delete SENT[x]);try{localStorage.setItem("dxp_sent",JSON.stringify(SENT))}catch(e){}}
+function sendLabel(){if(!HAS_API)return "Lưu ảnh vào máy";try{return SENT[sentKey(collect())]?"✓ Đã gửi · Lưu lại ảnh":"Gửi đơn & lưu ảnh"}catch(e){return "Gửi đơn & lưu ảnh"}}
 async function sendAndSave(){
   if(busy||!validate())return;
   const d=collect();
-  const key=JSON.stringify([d.msnv,d.tuNgay,d.tuGio,d.denNgay,d.denGio,d.ht]);
-  const willSend=HAS_API&&key!==lastSent;
-  busy=true;setBusy(true,willSend?"Đang gửi đơn & tạo ảnh…":"Đang tạo ảnh…");msg(willSend?"Đang gửi đơn và tạo ảnh…":"Đang tạo ảnh…");
-  let sent=null,sendErr=null;
-  const pSend=willSend?api("save",{data:Object.assign({},d,{sig:sigSmall()})}).then(r=>{sent=r||{};lastSent=key},e=>{sendErr=e}):Promise.resolve();
+  if(!HAS_API){busy=true;setBusy(true,"Đang tạo ảnh…");msg("Đang tạo ảnh…");let im=null;try{im=await makeImage()}catch(e){}busy=false;setBusy(false);if(!im){msg("Không tạo được ảnh, thử lại.","err");return}await saveImage(im,fname("png"));return}
+  const key=sentKey(d),prev=SENT[key];
+  busy=true;setBusy(true,prev?"Đang tạo ảnh…":"Đang gửi đơn & tạo ảnh…");msg(prev?"Đơn này đã gửi rồi, đang tạo ảnh…":"Đang gửi đơn và tạo ảnh…");
+  let sent=prev||null,sendErr=null,dup=false;
+  const pSend=prev?Promise.resolve():api("save",{data:Object.assign({},d,{sig:sigSmall()})}).then(r=>{r=r||{};dup=!!r.dup;sent={id:r.id||"",t:Date.now()};markSent(key,sent)},e=>{sendErr=e});
   let img=null;try{img=await makeImage()}catch(e){}
   await pSend;
   busy=false;setBusy(false);
-  let status="",cls="ok";
-  if(willSend){if(sent)status="✓ Đã gửi đơn"+(sent.id?" (mã "+sent.id+")":"")+".";else{status="✗ Chưa gửi được đơn: "+((sendErr&&sendErr.message)||"lỗi")+" Bấm “Gửi đơn & lưu ảnh” lại để gửi.";cls="err"}}
-  else if(HAS_API)status="Đơn này đã gửi trước đó, chỉ lưu lại ảnh.";
-  if(!img){msg((status?status+" ":"")+"Không tạo được ảnh, thử lại.","err");return}
-  await saveImage(img,fname("png"),status,cls);
+  if(sendErr){const st="✗ Chưa gửi được đơn: "+((sendErr&&sendErr.message)||"lỗi")+" Bấm “Gửi đơn & lưu ảnh” lại để gửi.";if(!img){msg(st,"err");return}await saveImage(img,fname("png"),st,"err");return}
+  const again=!!prev||dup,code=sent&&sent.id&&sent.id!=="đã gửi"?sent.id:"";
+  const succ={title:again?"Đơn này đã được gửi trước đó":"🎉 Chúc mừng bạn đã gửi đơn thành công!",
+    hint:`<div class="okbox">${code?"Mã đơn: <b>"+esc(code)+"</b><br>":""}${again?"Đơn không gửi lại lần nữa. ":""}Bạn có thể bấm <b>Lưu ảnh lại</b> hoặc <b>Xuất PDF</b> bao nhiêu lần cũng được, đơn không bị gửi thêm.</div>`};
+  const st=(again?"Đơn này đã gửi trước đó":"✓ Đã gửi đơn thành công")+(code?" (mã "+code+")":"")+".";
+  if(!img){msg(st+" Không tạo được ảnh, bấm “Chỉ lưu ảnh” để thử lại.","err");return}
+  await saveImage(img,fname("png"),st,"ok",succ);
 }
 $("bSend").onclick=sendAndSave;
+$("mAgain").onclick=()=>{$("modal").classList.remove("on");exportImg()};
+$("mPdf").onclick=()=>{$("modal").classList.remove("on");exportPdf()};
 setBusy(false);
 if(!HAS_API)$("bImg").hidden=true;
 if(INAPP&&MODE!=="admin"){
@@ -571,7 +583,7 @@ if(INAPP&&MODE!=="admin"){
 }
 // events
 // ===== Danh sách nhân viên (trang tính DanhSach): gõ tên → tự điền MSNV, vị trí, phòng ban, quản lý =====
-let STAFF=[],autoFill=null,STAFF_MSG="",STAFF_LOADING=false;
+let STAFF=[],autoFill=null,STAFF_MSG="",STAFF_LOADING=false,STAFF_WARN="";
 const nrm=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[đĐ]/g,"d").toLowerCase().replace(/\s+/g," ").trim();
 const toks=x=>nrm(x).split(" ").filter(Boolean);
 const lowT=x=>String(x||"").normalize("NFC").toLowerCase().replace(/\s+/g," ").trim().split(" ").filter(Boolean);
@@ -579,26 +591,30 @@ const lowT=x=>String(x||"").normalize("NFC").toLowerCase().replace(/\s+/g," ").t
 const fixPhone=x=>{const v=String(x||"").trim();return /^[1-9]\d{8}$/.test(v)?"0"+v:v};
 const titleCase=x=>String(x||"").normalize("NFC").replace(/\s+/g," ").trim().toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase());
 function setStaff(list){STAFF=(Array.isArray(list)?list:[]).filter(o=>o&&String(o.ten||"").trim()).map(o=>{const ten=titleCase(o.ten);return{ten,msnv:String(o.msnv||"").trim(),vitri:String(o.vitri||"").trim(),phong:String(o.phong||"").trim(),ql:String(o.ql||"").trim(),sdt:fixPhone(o.sdt),_n:nrm(ten),_t:toks(ten),_d:lowT(ten)}});refreshMode()}
-function tenHint(t,cls){const h=$("tenHint");if(t!==undefined){h.textContent=t;h.className="hint "+(cls||"");return}
-  if(STAFF.length){h.textContent="Gõ tên gọi hoặc cả họ tên, không cần dấu hay chữ hoa: bấm tên gợi ý hoặc sang ô khác là tự điền thông tin.";h.className="hint";return}
+function tenHint(t,cls){const h=$("tenHint"),W=STAFF_WARN&&STAFF.length?'<br><span class="warnt">'+esc(STAFF_WARN)+'</span>':"";
+  if(t!==undefined){h.innerHTML=esc(t)+W;h.className="hint "+(cls||"");return}
+  if(STAFF.length){h.innerHTML=esc("Gõ tên gọi hoặc cả họ tên, không cần dấu hay chữ hoa: bấm tên gợi ý hoặc sang ô khác là tự điền thông tin.")+W;h.className="hint";return}
   h.textContent=STAFF_MSG;h.className="hint"+(/^⚠/.test(STAFF_MSG)?" warn":"")}
 function setEmpMode(m){$("staffCard").hidden=m!=="auto";$("empFields").hidden=m==="auto"||m==="none"}
 function showCard(){const v=k=>$(k).value.trim();$("staffInfo").innerHTML=`<b>MSNV ${esc(v("msnv")||"—")}</b>${v("vitri")?" · "+esc(v("vitri")):""}${v("phong")?" · "+esc(v("phong")):""}${v("sdt")?" · SĐT "+esc(v("sdt")):""}<br>Quản lý trực tiếp: <b>${esc(v("ql")||"—")}</b>`;setEmpMode("auto")}
 function loadStaff(){
   let cached=false;
-  try{const c=JSON.parse(localStorage.getItem("dxp_staff")||"null");if(c&&Array.isArray(c.list)&&c.list.length){setStaff(c.list);cached=true}}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem("dxp_staff")||"null");if(c&&c.v===2&&Array.isArray(c.list)&&c.list.length){setStaff(c.list);cached=true}}catch(e){}   // bỏ danh sách cũ lưu trên máy (chưa có số điện thoại)
   if(!HAS_API||MODE==="admin"){refreshMode();return}
   if(!cached){STAFF_LOADING=true;STAFF_MSG="Đang tải danh sách nhân viên…"}
   refreshMode();
-  const fail=m=>{STAFF_LOADING=false;if(cached)return;STAFF_MSG=m;refreshMode()};
-  const slow=setTimeout(()=>{if(STAFF_LOADING)fail("⚠ Danh sách nhân viên tải chậm: tạm thời tự điền các ô bên dưới (hoặc tải lại trang).")},15000);
+  const fail=(m,w)=>{STAFF_LOADING=false;if(cached){STAFF_WARN=w;tenHint();return}STAFF_MSG=m;refreshMode()};   // w: báo khi vẫn dùng được danh sách lưu trên máy
+  const slow=setTimeout(()=>{if(STAFF_LOADING)fail("⚠ Danh sách nhân viên tải chậm: tạm thời tự điền các ô bên dưới (hoặc tải lại trang).","")},15000);
   api("staff",{}).then(list=>{
     clearTimeout(slow);STAFF_LOADING=false;
     if(!Array.isArray(list))throw new Error("bản mới");
     if(!list.length){try{localStorage.removeItem("dxp_staff")}catch(e){}STAFF_MSG="⚠ Danh sách nhân viên đang trống: người quản lý mở Apps Script, chạy hàm setup.";setStaff([]);return}
-    STAFF_MSG="";setStaff(list);try{localStorage.setItem("dxp_staff",JSON.stringify({t:Date.now(),list:list}))}catch(e){}
+    STAFF_MSG="";STAFF_WARN=list.some(o=>o&&Object.prototype.hasOwnProperty.call(o,"sdt"))?"":"⚠ Máy chủ Google đang chạy bản cũ nên chưa có số điện thoại. Người quản lý vào Apps Script → Deploy → Manage deployments → ✏️ → Version: New version → Deploy.";
+    setStaff(list);try{localStorage.setItem("dxp_staff",JSON.stringify({v:2,t:Date.now(),list:list}))}catch(e){}
   }).catch(e=>{clearTimeout(slow);const m=String((e&&e.message)||"");
-    fail(/không hợp lệ|bản mới|not found|getStaff/i.test(m)?"⚠ Chưa tự điền được vì máy chủ Google chưa cập nhật bản mới. Người quản lý vào Apps Script → Deploy → Manage deployments → ✏️ → Version: New version → Deploy.":"⚠ Chưa tải được danh sách nhân viên (kiểm tra mạng rồi tải lại trang). Tạm thời tự điền các ô bên dưới.")});
+    const OLD="Người quản lý vào Apps Script → Deploy → Manage deployments → ✏️ → Version: New version → Deploy.";
+    if(/không hợp lệ|bản mới|not found|getStaff/i.test(m))fail("⚠ Chưa tự điền được vì máy chủ Google chưa cập nhật bản mới. "+OLD,"⚠ Máy chủ Google chưa cập nhật bản mới, đang dùng danh sách lưu trên máy. "+OLD);
+    else fail("⚠ Chưa tải được danh sách nhân viên: "+(m||"lỗi kết nối.")+" Tạm thời tự điền các ô bên dưới.","⚠ Đang dùng danh sách lưu trên máy. "+(m||"Không kết nối được máy chủ Google."))});
 }
 function matchStaff(q){const t=toks(q);if(!t.length)return[];const last=t[t.length-1];
   return STAFF.filter(o=>t.every(x=>o._t.some(w=>w.startsWith(x)))||(o._t.length>=2&&o._t.every(w=>t.includes(w))))
@@ -624,6 +640,8 @@ function showSugg(){
 function pickStaff(o,keepTyped){
   clearAuto();
   $("ten").value=keepTyped?titleCase($("ten").value):o.ten;
+  const who=o.msnv||nrm(o.ten);
+  if(o.sdt)SDT_OF=who;else if(SDT_OF!==who)$("sdt").value="";   // không bao giờ để dính số điện thoại của người khác
   const f={msnv:o.msnv,vitri:o.vitri,phong:o.phong,ql:o.ql,sdt:o.sdt};
   Object.keys(f).forEach(k=>{if(f[k])$(k).value=f[k]});
   autoFill=f;$("tenSug").hidden=true;
@@ -673,6 +691,7 @@ $("ten").addEventListener("keydown",e=>{
 });
 function onField(e){
   const id=e.target.id;if(!id)return;
+  if(id==="sdt")SDT_OF=$("msnv").value.trim()||nrm($("ten").value);
   if(id==="sl"){slManual=!!e.target.value.trim();syncDays()}
   if(["tuNgay","denNgay","tuGio","denGio"].includes(id)){if(id==="tuNgay"&&!$("denNgay").value)$("denNgay").value=$("tuNgay").value;syncDays()}
   e.target.classList.remove("bad");if(KEEP.includes(id))save();msg("");syncChips();render();
@@ -696,12 +715,12 @@ if(MODE==="admin"){
   const am=(t,c)=>{$("aMsg").textContent=t;$("aMsg").className=c||""};
   $("aMonth").value=today.slice(0,7);
   try{$("aPin").value=sessionStorage.getItem("dxp_pin")||""}catch(e){}
-  let items=[];
+  let items=[],dupN=0;
   const shown=()=>items.filter(x=>(!$("aPhong").value||x.phong===$("aPhong").value)&&(!$("aQl").value||x.ql===$("aQl").value));
   function fillSel(id,key){const cur=$(id).value,vals=[...new Set(items.map(x=>x[key]).filter(Boolean))].sort();$(id).innerHTML='<option value="">Tất cả</option>'+vals.map(v=>`<option${v===cur?" selected":""}>${esc(v)}</option>`).join("")}
   function list(){
     const L=shown();$("aListCard").hidden=false;
-    $("aCount").textContent=`Danh sách: ${L.length} đơn`;
+    $("aCount").textContent=`Danh sách: ${L.length} đơn`+(dupN?` · đã gộp ${dupN} đơn gửi trùng`:"");
     $("aBody").innerHTML=L.length?L.map(x=>`<tr><td><input type="checkbox" class="ck" data-r="${esc(x.row)}" checked aria-label="Chọn"></td><td><b>${esc(x.ten)}</b><br><span class="hint">${esc(x.msnv)} · ${esc(x.phong)}</span></td><td>${esc(vn(x.tuNgay))}${x.denNgay!==x.tuNgay?"<br>→ "+esc(vn(x.denNgay)):""}</td><td class="n">${esc(x.sl)}</td><td class="hm">(${esc(x.ht)}) ${esc(x.htTen)}</td><td class="hm"><span class="tag ${x.status==="Mới"?"new":""}">${esc(x.status)}</span></td></tr>`).join(""):`<tr><td colspan="6" class="hint">Không có đơn nào trong tháng này.</td></tr>`;
     $("aAll").checked=true;
   }
@@ -711,7 +730,7 @@ if(MODE==="admin"){
     if(!HAS_API){am("Trang chưa kết nối Google Sheet (thiếu link Apps Script).","err");return}
     try{sessionStorage.setItem("dxp_pin",pin)}catch(e){}
     am("Đang tải…");$("aLoad").disabled=true;
-    api("list",{pin,month:$("aMonth").value}).then(r=>{$("aLoad").disabled=false;items=(r.items||[]).map(normItem).sort((a,b)=>(a.ql+a.tuNgay+a.ten).localeCompare(b.ql+b.tuNgay+b.ten));fillSel("aPhong","phong");fillSel("aQl","ql");if(r.url){$("aSheet").href=r.url;$("aSheet").hidden=false}am(`Đã tải ${items.length} đơn.`,"ok");list()})
+    api("list",{pin,month:$("aMonth").value}).then(r=>{$("aLoad").disabled=false;const all=(r.items||[]).map(normItem),by=new Map();all.forEach(x=>{const k=[x.msnv||nrm(x.ten),x.tuNgay,x.denNgay,x.ht].join("|"),p=by.get(k);if(p)x.dups=(p.dups||[]).concat(p.row);by.set(k,x)});dupN=all.length-by.size;items=[...by.values()].sort((a,b)=>(a.ql+a.tuNgay+a.ten).localeCompare(b.ql+b.tuNgay+b.ten));fillSel("aPhong","phong");fillSel("aQl","ql");if(r.url){$("aSheet").href=r.url;$("aSheet").hidden=false}am(`Đã tải ${items.length} đơn`+(dupN?` (đã gộp ${dupN} đơn gửi trùng)`:"")+".","ok");list()})
       .catch(e=>{$("aLoad").disabled=false;am((e&&e.message)||"Lỗi tải dữ liệu.","err")});
   }
   $("aLoad").onclick=loadList;$("aMonth").onchange=()=>{if($("aPin").value)loadList()};
@@ -729,7 +748,7 @@ if(MODE==="admin"){
     $("aPdf").disabled=false;
   };
   $("aMark").onclick=()=>{const P=picked();if(!P.length){am("Chưa chọn đơn nào.","err");return}
-    api("mark",{pin:$("aPin").value.trim(),rows:P.map(x=>x.row)}).then(()=>{P.forEach(x=>x.status="Đã in trình ký");list();am(`Đã đánh dấu ${P.length} đơn là đã in.`,"ok")}).catch(e=>am((e&&e.message)||"Lỗi.","err"))};
+    api("mark",{pin:$("aPin").value.trim(),rows:P.flatMap(x=>[x.row].concat(x.dups||[]))}).then(()=>{P.forEach(x=>x.status="Đã in trình ký");list();am(`Đã đánh dấu ${P.length} đơn là đã in.`,"ok")}).catch(e=>am((e&&e.message)||"Lỗi.","err"))};
 }
 }
 </script>
