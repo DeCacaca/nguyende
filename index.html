@@ -170,10 +170,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <div class="full"><label id="htLb">Lý do nghỉ <i>*</i></label><input type="hidden" id="ht"><div class="hl" id="htList" role="radiogroup" aria-labelledby="htLb"></div></div>
 <div class="full"><label for="ghichu">Ghi thêm lý do <span class="opt">(không bắt buộc)</span></label><textarea id="ghichu" rows="2"></textarea></div>
 </div>
-<details id="more" class="more"><summary>Thêm chi tiết (không bắt buộc): giờ nghỉ, ngày làm đơn, chữ ký…</summary>
+<details id="more" class="more"><summary>Thêm chi tiết (không bắt buộc): ngày làm đơn, chữ ký…</summary>
 <div class="grid" style="margin-top:8px">
-<div><label for="tuGio">Giờ bắt đầu nghỉ</label><input type="time" id="tuGio" value="07:30"></div>
-<div><label for="denGio">Giờ kết thúc nghỉ</label><input type="time" id="denGio" value="16:30"></div>
+<input type="hidden" id="tuGio" value="07:30"><input type="hidden" id="denGio" value="16:30">
 <div><label for="ngayLam">Ngày làm đơn <i>*</i></label><input type="date" id="ngayLam" required></div>
 </div>
 <h3 class="sub">Bổ sung giờ chấm công (nếu có)</h3>
@@ -315,7 +314,7 @@ function calcDays(){
 }
 function syncDays(){
   const v=calcDays();if(!slManual)$("sl").value=v;
-  const t=slManual?"Đang nhập tay."+(v?" Tự tính được: <b>"+v+"</b> ngày.":""):(v?"Tự tính: <b>"+v+"</b> ngày (không tính Chủ nhật). Có thể sửa tay.":"Chọn “Từ ngày”, “Đến ngày” để tự tính, hoặc nhập tay (vd 0,5).");
+  const t=slManual?"Đang nhập tay."+(v?" Tự tính được: <b>"+v+"</b> ngày.":""):(v?"Tự tính: <b>"+v+"</b> ngày (không tính Chủ nhật). Nghỉ nửa ngày thì sửa tay, vd 0,5 hoặc 1,5.":"Chọn “Từ ngày”, “Đến ngày” để tự tính, hoặc nhập tay (vd 0,5).");
   if($("slTxt").innerHTML!==t)$("slTxt").innerHTML=t;
   $("slAuto").hidden=!slManual;
 }
@@ -344,7 +343,7 @@ function sheetHTML(d){
   const LN=(...g)=>`<div class="ln">${g.join("")}</div>`;
   const row=(x)=>{const on=x[0]===code;return `<tr class="${on?"on":""}"><td class="bx">${on?CHK:BOX}</td><td>(${x[0]})</td><td>${esc(x[1])} / <i>${esc(x[2])}</i></td></tr>`};
   const sm=s=>`<span class="vl">...${esc(s)||"......"}...</span>`;
-  const tu=(tm(v("tuGio"))+" "+vn(v("tuNgay"))).trim(),den=(tm(v("denGio"))+" "+vn(v("denNgay"))).trim();
+  const tu=vn(v("tuNgay")),den=vn(v("denNgay"));   // phiếu in chỉ ghi ngày nghỉ, không ghi giờ
   return `<div class="frm">
   <div class="hd"><img src="${LOGO}" alt=""><div class="tt">PHIẾU ĐĂNG KÝ NGHỈ CHẾ ĐỘ VÀ HỘI HỌP CÔNG TÁC<i>LEAVE REQUISITION FORM</i></div><div class="fn">Mẫu số/Form No.03/QLCC</div></div>
   <table>
@@ -577,13 +576,14 @@ const nrm=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[đ�
 const toks=x=>nrm(x).split(" ").filter(Boolean);
 const lowT=x=>String(x||"").normalize("NFC").toLowerCase().replace(/\s+/g," ").trim().split(" ").filter(Boolean);
 // Tự viết hoa chữ đầu mỗi từ: "nguyễn văn dễ" → "Nguyễn Văn Dễ"
+const fixPhone=x=>{const v=String(x||"").trim();return /^[1-9]\d{8}$/.test(v)?"0"+v:v};
 const titleCase=x=>String(x||"").normalize("NFC").replace(/\s+/g," ").trim().toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase());
-function setStaff(list){STAFF=(Array.isArray(list)?list:[]).filter(o=>o&&String(o.ten||"").trim()).map(o=>{const ten=titleCase(o.ten);return{ten,msnv:String(o.msnv||"").trim(),vitri:String(o.vitri||"").trim(),phong:String(o.phong||"").trim(),ql:String(o.ql||"").trim(),_n:nrm(ten),_t:toks(ten),_d:lowT(ten)}});refreshMode()}
+function setStaff(list){STAFF=(Array.isArray(list)?list:[]).filter(o=>o&&String(o.ten||"").trim()).map(o=>{const ten=titleCase(o.ten);return{ten,msnv:String(o.msnv||"").trim(),vitri:String(o.vitri||"").trim(),phong:String(o.phong||"").trim(),ql:String(o.ql||"").trim(),sdt:fixPhone(o.sdt),_n:nrm(ten),_t:toks(ten),_d:lowT(ten)}});refreshMode()}
 function tenHint(t,cls){const h=$("tenHint");if(t!==undefined){h.textContent=t;h.className="hint "+(cls||"");return}
   if(STAFF.length){h.textContent="Gõ tên gọi hoặc cả họ tên, không cần dấu hay chữ hoa: bấm tên gợi ý hoặc sang ô khác là tự điền thông tin.";h.className="hint";return}
   h.textContent=STAFF_MSG;h.className="hint"+(/^⚠/.test(STAFF_MSG)?" warn":"")}
 function setEmpMode(m){$("staffCard").hidden=m!=="auto";$("empFields").hidden=m==="auto"||m==="none"}
-function showCard(){const v=k=>$(k).value.trim();$("staffInfo").innerHTML=`<b>MSNV ${esc(v("msnv")||"—")}</b>${v("vitri")?" · "+esc(v("vitri")):""}${v("phong")?" · "+esc(v("phong")):""}<br>Quản lý trực tiếp: <b>${esc(v("ql")||"—")}</b>`;setEmpMode("auto")}
+function showCard(){const v=k=>$(k).value.trim();$("staffInfo").innerHTML=`<b>MSNV ${esc(v("msnv")||"—")}</b>${v("vitri")?" · "+esc(v("vitri")):""}${v("phong")?" · "+esc(v("phong")):""}${v("sdt")?" · SĐT "+esc(v("sdt")):""}<br>Quản lý trực tiếp: <b>${esc(v("ql")||"—")}</b>`;setEmpMode("auto")}
 function loadStaff(){
   let cached=false;
   try{const c=JSON.parse(localStorage.getItem("dxp_staff")||"null");if(c&&Array.isArray(c.list)&&c.list.length){setStaff(c.list);cached=true}}catch(e){}
@@ -622,8 +622,9 @@ function showSugg(){
   box.innerHTML=sgHtml(m);box.hidden=false;
 }
 function pickStaff(o,keepTyped){
+  clearAuto();
   $("ten").value=keepTyped?titleCase($("ten").value):o.ten;
-  const f={msnv:o.msnv,vitri:o.vitri,phong:o.phong,ql:o.ql};
+  const f={msnv:o.msnv,vitri:o.vitri,phong:o.phong,ql:o.ql,sdt:o.sdt};
   Object.keys(f).forEach(k=>{if(f[k])$(k).value=f[k]});
   autoFill=f;$("tenSug").hidden=true;
   ["ten","msnv","vitri","phong","ql"].forEach(k=>$(k).classList.remove("bad"));
@@ -675,7 +676,7 @@ function onField(e){
   if(id==="sl"){slManual=!!e.target.value.trim();syncDays()}
   if(["tuNgay","denNgay","tuGio","denGio"].includes(id)){if(id==="tuNgay"&&!$("denNgay").value)$("denNgay").value=$("tuNgay").value;syncDays()}
   e.target.classList.remove("bad");if(KEEP.includes(id))save();msg("");syncChips();render();
-  if(["msnv","vitri","phong","ql"].includes(id)&&!$("staffCard").hidden)showCard();
+  if(["msnv","vitri","phong","ql","sdt"].includes(id)&&!$("staffCard").hidden)showCard();
 }
 $("f").addEventListener("input",onField);$("f").addEventListener("change",onField);
 $("slAuto").addEventListener("click",()=>{slManual=false;syncDays();$("sl").classList.remove("bad");render()});
